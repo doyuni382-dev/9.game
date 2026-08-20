@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>퀴즈 게임</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div id="app">
+
+    <div class="app-toolbar">
+      <button id="sound-toggle" type="button" class="icon-btn" aria-pressed="true" aria-label="효과음 켜기/끄기">🔊</button>
+      <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false" aria-label="다크모드 켜기/끄기">🌙</button>
+    </div>
+
+    <!-- 시작 화면 -->
+    <section id="start-screen" class="screen active">
+      <h1>퀴즈 챌린지</h1>
+      <p class="subtitle">한국사 · 과학 · 지리 · 상식에 도전하세요!</p>
+
+      <div class="mode-select">
+        <h3>게임 모드 선택</h3>
+        <div class="mode-list" id="mode-list">
+          <button type="button" class="mode-btn" data-mode="full">전체 도전<span>40문제 · 시간제한 없음</span></button>
+          <button type="button" class="mode-btn" data-mode="category">카테고리별 도전<span>10문제 · 시간제한 없음</span></button>
+          <button type="button" class="mode-btn" data-mode="speed">스피드 퀴즈<span>20문제 · 문제당 15초</span></button>
+        </div>
+      </div>
+
+      <div class="category-select hidden" id="category-select">
+        <h3>카테고리 선택</h3>
+        <div class="category-list" id="category-list">
+          <button type="button" class="category-btn" data-category="한국사">한국사</button>
+          <button type="button" class="category-btn" data-category="과학">과학</button>
+          <button type="button" class="category-btn" data-category="지리">지리</button>
+          <button type="button" class="category-btn" data-category="상식">상식</button>
+        </div>
+      </div>
+
+      <div class="difficulty-select">
+        <h3>난이도 선택</h3>
+        <div class="difficulty-list" id="difficulty-list">
+          <button type="button" class="difficulty-btn selected" data-difficulty="all">전체</button>
+          <button type="button" class="difficulty-btn" data-difficulty="easy">쉬움</button>
+          <button type="button" class="difficulty-btn" data-difficulty="medium">보통</button>
+          <button type="button" class="difficulty-btn" data-difficulty="hard">어려움</button>
+        </div>
+      </div>
+
+      <button id="start-btn" class="btn-primary" disabled>게임 시작</button>
+
+      <div class="nav-links">
+        <button id="open-leaderboard-btn" type="button" class="btn-secondary">🏆 리더보드</button>
+        <button id="open-stats-btn" type="button" class="btn-secondary">📊 내 통계</button>
+      </div>
+    </section>
+
+    <!-- 퀴즈 화면 -->
+    <section id="quiz-screen" class="screen">
+      <div class="quiz-header">
+        <span id="category-badge" class="badge"></span>
+        <span id="progress-text" class="progress-text"></span>
+      </div>
+      <div class="progress-bar">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+
+      <div class="stats-bar">
+        <span id="score-display" class="stat-chip">점수: 0</span>
+        <span id="streak-display" class="stat-chip">연속: 0</span>
+        <span id="timer-display" class="stat-chip timer hidden"></span>
+        <button id="hint-btn" type="button" class="stat-chip hint-btn">💡 힌트 (3)</button>
+        <button id="pause-btn" type="button" class="stat-chip pause-btn">⏸ 일시정지</button>
+      </div>
+
+      <h2 id="question-text" class="question-text"></h2>
+
+      <div id="options-list" class="options-list"></div>
+
+      <div id="feedback" class="feedback hidden" role="status" aria-live="polite">
+        <p id="feedback-text"></p>
+        <p id="points-text" class="points-text"></p>
+        <p id="explanation-text" class="explanation-text"></p>
+        <button id="next-btn" class="btn-primary">다음 문제</button>
+      </div>
+
+      <div id="pause-overlay" class="pause-overlay hidden">
+        <div class="pause-box">
+          <h3>일시정지</h3>
+          <button id="resume-btn" class="btn-primary">계속하기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 결과 화면 -->
+    <section id="result-screen" class="screen">
+      <h1>게임 종료!</h1>
+      <div class="result-summary">
+        <p class="result-score"><span id="result-score">0</span> / <span id="result-total">40</span></p>
+        <p class="result-accuracy" id="result-accuracy"></p>
+        <p class="result-total-score" id="result-total-score"></p>
+      </div>
+
+      <div class="result-details">
+        <div class="detail-item">
+          <span class="detail-label">최고 연속 정답</span>
+          <span class="detail-value" id="result-streak"></span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">평균 응답 시간</span>
+          <span class="detail-value" id="result-avg-time"></span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">개인 최고 기록</span>
+          <span class="detail-value" id="result-best-score"></span>
+        </div>
+      </div>
+
+      <div class="category-stats" id="category-stats"></div>
+
+      <div class="result-actions">
+        <button id="share-btn" type="button" class="btn-secondary">📋 결과 공유</button>
+        <span id="share-feedback" class="share-feedback hidden">복사됨!</span>
+      </div>
+
+      <button id="restart-btn" class="btn-primary">다시 시작</button>
+    </section>
+
+    <!-- 리더보드 화면 -->
+    <section id="leaderboard-screen" class="screen">
+      <h1>🏆 리더보드</h1>
+
+      <div class="tab-list" id="leaderboard-scope-tabs">
+        <button type="button" class="tab-btn selected" data-scope="allTime">전체</button>
+        <button type="button" class="tab-btn" data-scope="daily">오늘</button>
+        <button type="button" class="tab-btn" data-scope="weekly">이번 주</button>
+        <button type="button" class="tab-btn" data-scope="byCategory">카테고리별</button>
+      </div>
+
+      <div class="category-list hidden" id="leaderboard-category-list">
+        <button type="button" class="category-btn selected" data-category="한국사">한국사</button>
+        <button type="button" class="category-btn" data-category="과학">과학</button>
+        <button type="button" class="category-btn" data-category="지리">지리</button>
+        <button type="button" class="category-btn" data-category="상식">상식</button>
+      </div>
+
+      <ol class="leaderboard-list" id="leaderboard-list"></ol>
+      <p class="empty-message hidden" id="leaderboard-empty">아직 기록이 없습니다. 게임을 플레이해 보세요!</p>
+
+      <button type="button" class="btn-primary" id="leaderboard-back-btn">시작 화면으로</button>
+    </section>
+
+    <!-- 통계 화면 -->
+    <section id="stats-screen" class="screen">
+      <h1>📊 내 통계</h1>
+
+      <div class="stats-summary">
+        <div class="stat-card">
+          <span class="stat-card-value" id="stats-play-count">0</span>
+          <span class="stat-card-label">총 플레이 횟수</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-card-value" id="stats-best-score">0</span>
+          <span class="stat-card-label">개인 최고 점수</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-card-value" id="stats-avg-accuracy">0%</span>
+          <span class="stat-card-label">평균 정답률</span>
+        </div>
+      </div>
+
+      <h3>카테고리별 정답률</h3>
+      <div class="category-accuracy-list" id="category-accuracy-list"></div>
+      <p class="empty-message hidden" id="category-accuracy-empty">아직 데이터가 없습니다.</p>
+
+      <h3>최근 점수 추이</h3>
+      <div class="score-trend" id="score-trend"></div>
+      <p class="empty-message hidden" id="score-trend-empty">아직 데이터가 없습니다.</p>
+
+      <button type="button" class="btn-primary" id="stats-back-btn">시작 화면으로</button>
+    </section>
+
+  </div>
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
