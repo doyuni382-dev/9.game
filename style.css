@@ -281,6 +281,39 @@ body {
   display: none;
 }
 
+.student-name-field {
+  text-align: left;
+  margin-bottom: 24px;
+}
+
+.student-name-field label {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.student-name-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  font-size: 1rem;
+  color: var(--text-primary);
+  background: var(--surface-soft-2);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.student-name-input::placeholder {
+  color: var(--text-muted);
+}
+
+.student-name-input:focus {
+  border-color: var(--accent);
+}
+
 /* 퀴즈 화면 */
 .quiz-header {
   display: flex;
@@ -828,10 +861,193 @@ button.stat-chip:disabled {
   transition: height 0.3s ease;
 }
 
+/* 선생님 모드 */
+.teacher-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.teacher-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.teacher-filters label {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.teacher-filters select {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--surface-soft-2);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.teacher-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  margin-bottom: 8px;
+}
+
+.teacher-table th,
+.teacher-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.teacher-table th {
+  color: var(--text-secondary);
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.teacher-table th:hover {
+  color: var(--accent);
+}
+
+.teacher-table th.sorted-asc::after {
+  content: " ▲";
+  color: var(--accent);
+}
+
+.teacher-table th.sorted-desc::after {
+  content: " ▼";
+  color: var(--accent);
+}
+
+.teacher-table.hidden {
+  display: none;
+}
+
+.teacher-grade {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.teacher-grade-a {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.teacher-grade-b {
+  background: var(--accent-soft-bg);
+  color: var(--accent-dark);
+}
+
+.teacher-grade-c {
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+}
+
+.teacher-grade-d {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
 /* 포커스(키보드 접근성) */
 button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* 반응형 / 데스크탑 확장 */
+@media (min-width: 900px) {
+  body {
+    padding: 40px;
+  }
+
+  #app {
+    max-width: 880px;
+    padding: 48px 56px;
+    border-radius: 20px;
+  }
+
+  #start-screen h1 {
+    font-size: 2.5rem;
+  }
+
+  .subtitle {
+    font-size: 1.05rem;
+  }
+
+  .mode-list {
+    flex-direction: row;
+  }
+
+  .mode-btn {
+    flex: 1;
+  }
+
+  /* 퀴즈 화면: 문제/보기는 왼쪽, 점수·타이머·힌트 등은 오른쪽 사이드바로 */
+  /* .active와 함께 지정해 비활성 상태의 .screen{display:none}보다 우선하지 않도록 함 */
+  #quiz-screen.active {
+    display: grid;
+    grid-template-columns: 1fr 200px;
+    column-gap: 32px;
+    grid-template-areas:
+      "header header"
+      "progress progress"
+      "question stats"
+      "options stats"
+      "feedback stats";
+  }
+
+  .quiz-header {
+    grid-area: header;
+  }
+
+  .progress-bar {
+    grid-area: progress;
+  }
+
+  .question-text {
+    grid-area: question;
+  }
+
+  .options-list {
+    grid-area: options;
+    align-self: start;
+  }
+
+  .feedback {
+    grid-area: feedback;
+  }
+
+  .stats-bar {
+    grid-area: stats;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
+  }
+
+  .category-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .leaderboard-list,
+  .category-accuracy-list {
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
 }
 
 /* 반응형 / 모바일 최적화 */
@@ -868,6 +1084,12 @@ button:focus-visible {
 
   .stat-card {
     flex: 1 1 100%;
+  }
+
+  .teacher-table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
   }
 }
 

@@ -37,6 +37,7 @@ class ScoreManager {
 class LocalDataManager {
   constructor() {
     this.storageKey = "gameHistory";
+    this.importStorageKey = "teacherImportedRecords";
   }
 
   getGameHistory() {
@@ -105,6 +106,104 @@ class LocalDataManager {
 
     return { playCount, bestScore, avgAccuracy, categoryTotals, scoreTrend };
   }
+
+  // ===== 선생님 모드: 학생 기록 가져오기 (다른 기기에서 내보낸 파일) =====
+  getImportedRecords() {
+    try {
+      return JSON.parse(localStorage.getItem(this.importStorageKey)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  clearImportedRecords() {
+    try {
+      localStorage.removeItem(this.importStorageKey);
+    } catch {
+      // 저장소를 사용할 수 없는 환경에서는 조용히 무시
+    }
+  }
+
+  // jsonText: 내보내기 파일의 내용({ exportedAt, records }). 예외를 던지지 않고 결과 객체를 반환한다.
+  importRecords(jsonText) {
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonText);
+    } catch {
+      return { success: false, reason: "JSON 형식이 올바르지 않습니다." };
+    }
+
+    if (!parsed || !Array.isArray(parsed.records)) {
+      return { success: false, reason: "records 배열이 없습니다." };
+    }
+
+    const existing = this.getImportedRecords();
+    const existingKeys = new Set(existing.map((r) => `${r.studentName || "이름 미상"}__${r.timestamp}`));
+
+    const importedAt = new Date().toISOString();
+    let addedCount = 0;
+    parsed.records.forEach((record) => {
+      const key = `${record.studentName || "이름 미상"}__${record.timestamp}`;
+      if (existingKeys.has(key)) return;
+      existingKeys.add(key);
+      existing.push({ ...record, sourceImportedAt: importedAt });
+      addedCount++;
+    });
+
+    try {
+      localStorage.setItem(this.importStorageKey, JSON.stringify(existing));
+    } catch {
+      return { success: false, reason: "저장소에 저장할 수 없습니다." };
+    }
+
+    return { success: true, addedCount };
+  }
+
+  // 선생님 모드 대시보드용: 가져온 기록 + 본인 기록을 학생별로 합산한다.
+  // category: "all"이면 무필터, 아니면 mode === "category" && record.category === category 인 기록만 집계.
+  getTeacherRoster(category) {
+    const allRecords = [...this.getImportedRecords(), ...this.getGameHistory()];
+    const filtered =
+      !category || category === "all"
+        ? allRecords
+        : allRecords.filter((r) => r.mode === "category" && r.category === category);
+
+    const byStudent = new Map();
+    filtered.forEach((record) => {
+      const name = record.studentName || "이름 미상";
+      if (!byStudent.has(name)) {
+        byStudent.set(name, { studentName: name, records: [] });
+      }
+      byStudent.get(name).records.push(record);
+    });
+
+    const roster = Array.from(byStudent.values()).map(({ studentName, records }) => {
+      const playCount = records.length;
+      const bestScore = Math.max(...records.map((r) => r.totalScore || 0));
+      const avgAccuracy = Math.round(records.reduce((sum, r) => sum + (r.accuracy || 0), 0) / playCount);
+      const lastPlayed = records.reduce(
+        (latest, r) => (!latest || new Date(r.timestamp) > new Date(latest) ? r.timestamp : latest),
+        null
+      );
+      return { studentName, playCount, bestScore, avgAccuracy, lastPlayed };
+    });
+
+    // bestScore 상대평가로 등급(A/B/C/D) 부여: 상위 20%/40%/70%, 하위 30% 경계.
+    const n = roster.length;
+    const aCount = Math.ceil(n * 0.2);
+    const bCount = Math.ceil(n * 0.4);
+    const cCount = Math.ceil(n * 0.7);
+
+    roster
+      .map((student, index) => ({ student, index }))
+      .sort((a, b) => b.student.bestScore - a.student.bestScore || a.index - b.index)
+      .forEach(({ student }, i) => {
+        const rank = i + 1;
+        student.grade = rank <= aCount ? "A" : rank <= bCount ? "B" : rank <= cCount ? "C" : "D";
+      });
+
+    return roster;
+  }
 }
 
 const localDataManager = new LocalDataManager();
@@ -140,6 +239,7 @@ const state = {
   responseTimes: [],
   currentOptions: [],
   correctOptionPosition: 0,
+  studentName: "",
 };
 
 const scoreManager = new ScoreManager();
@@ -183,6 +283,7 @@ const screens = {
   result: document.getElementById("result-screen"),
   leaderboard: document.getElementById("leaderboard-screen"),
   stats: document.getElementById("stats-screen"),
+  teacher: document.getElementById("teacher-screen"),
 };
 
 const soundToggleBtn = document.getElementById("sound-toggle");
@@ -192,9 +293,12 @@ const modeButtons = document.querySelectorAll(".mode-btn");
 const categorySelect = document.getElementById("category-select");
 const categoryButtons = document.querySelectorAll("#category-list .category-btn");
 const difficultyButtons = document.querySelectorAll(".difficulty-btn");
+const studentNameInput = document.getElementById("student-name-input");
 const startBtn = document.getElementById("start-btn");
 const openLeaderboardBtn = document.getElementById("open-leaderboard-btn");
 const openStatsBtn = document.getElementById("open-stats-btn");
+const exportRecordBtn = document.getElementById("export-record-btn");
+const importRecordsInput = document.getElementById("import-records-input");
 
 const categoryBadge = document.getElementById("category-badge");
 const progressText = document.getElementById("progress-text");
@@ -240,6 +344,16 @@ const categoryAccuracyEmpty = document.getElementById("category-accuracy-empty")
 const scoreTrendEl = document.getElementById("score-trend");
 const scoreTrendEmpty = document.getElementById("score-trend-empty");
 const statsBackBtn = document.getElementById("stats-back-btn");
+
+const openTeacherBtn = document.getElementById("open-teacher-btn");
+const teacherBackBtn = document.getElementById("teacher-back-btn");
+const importRecordsBtn = document.getElementById("import-records-btn");
+const clearImportedBtn = document.getElementById("clear-imported-btn");
+const teacherCategoryFilter = document.getElementById("teacher-category-filter");
+const teacherTable = document.getElementById("teacher-table");
+const teacherTableBody = document.getElementById("teacher-table-body");
+const teacherTableEmpty = document.getElementById("teacher-table-empty");
+const teacherSortHeaders = document.querySelectorAll("#teacher-table th[data-sort]");
 
 function showScreen(name) {
   Object.values(screens).forEach((screen) => screen.classList.remove("active"));
@@ -312,6 +426,25 @@ setToggleSelection(
   Array.from(difficultyButtons).find((b) => b.dataset.difficulty === selectedDifficulty)
 );
 
+// ===== 학생 이름 입력 (선생님 모드용) =====
+try {
+  const lastStudentName = localStorage.getItem("lastStudentName");
+  if (lastStudentName) studentNameInput.value = lastStudentName;
+} catch {
+  // 저장소 사용 불가 시 이전 이름을 불러오지 못해도 무시
+}
+
+function saveLastStudentName() {
+  try {
+    localStorage.setItem("lastStudentName", studentNameInput.value.trim());
+  } catch {
+    // 저장소 사용 불가 시 이번 세션에만 적용
+  }
+}
+
+studentNameInput.addEventListener("change", saveLastStudentName);
+studentNameInput.addEventListener("blur", saveLastStudentName);
+
 // 게임 초기화
 function initGame() {
   if (!selectedMode) return;
@@ -322,6 +455,7 @@ function initGame() {
     return;
   }
 
+  state.studentName = studentNameInput.value.trim() || "이름 미상";
   state.mode = selectedMode;
   state.category = selectedCategory;
   state.difficulty = selectedDifficulty;
@@ -570,6 +704,7 @@ function endGame() {
   resultAvgTime.textContent = `${avgTime}초`;
 
   localDataManager.saveGameResult({
+    studentName: state.studentName,
     mode: state.mode,
     category: state.category,
     difficulty: state.difficulty,
@@ -705,6 +840,54 @@ openStatsBtn.addEventListener("click", () => {
 
 statsBackBtn.addEventListener("click", () => showScreen("start"));
 
+// ===== 기록 내보내기(학생용) / 가져오기(선생님용) =====
+function sanitizeFileNamePart(text) {
+  return text.replace(/[\\/\s:*?"<>|]+/g, "_");
+}
+
+function formatDateForFileName(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}${m}${d}`;
+}
+
+exportRecordBtn.addEventListener("click", () => {
+  const history = localDataManager.getGameHistory();
+  if (history.length === 0) {
+    alert("내보낼 기록이 없습니다. 게임을 플레이한 뒤 다시 시도해 주세요.");
+    return;
+  }
+
+  const lastRecord = history[history.length - 1];
+  const rawName = lastRecord.studentName || studentNameInput.value.trim() || "이름미상";
+  const studentNamePart = sanitizeFileNamePart(rawName);
+  const fileName = `quiz-record-${studentNamePart}-${formatDateForFileName(new Date())}.json`;
+
+  const payload = { exportedAt: new Date().toISOString(), records: history };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+importRecordsInput.addEventListener("change", async () => {
+  const files = Array.from(importRecordsInput.files || []);
+  for (const file of files) {
+    const text = await file.text();
+    localDataManager.importRecords(text);
+  }
+  importRecordsInput.value = "";
+  if (screens.teacher.classList.contains("active")) {
+    renderTeacherDashboard();
+  }
+});
+
 // ===== 결과 공유 =====
 shareBtn.addEventListener("click", async () => {
   const text = buildShareText();
@@ -754,6 +937,89 @@ soundToggleBtn.addEventListener("click", () => {
   }
   applySoundButton();
 });
+
+// ===== 선생님 모드 대시보드 =====
+let teacherSortKey = "bestScore";
+let teacherSortDir = "desc";
+let teacherCategoryFilterValue = "all";
+
+function renderTeacherDashboard() {
+  const roster = localDataManager.getTeacherRoster(teacherCategoryFilterValue);
+
+  roster.sort((a, b) => {
+    if (teacherSortKey === "grade") {
+      const gradeCmp = a.grade.localeCompare(b.grade);
+      const primary = teacherSortDir === "asc" ? gradeCmp : -gradeCmp;
+      return primary !== 0 ? primary : b.bestScore - a.bestScore;
+    }
+    const va = a[teacherSortKey];
+    const vb = b[teacherSortKey];
+    let cmp;
+    if (teacherSortKey === "studentName") {
+      cmp = String(va).localeCompare(String(vb), "ko");
+    } else if (teacherSortKey === "lastPlayed") {
+      cmp = new Date(va || 0) - new Date(vb || 0);
+    } else {
+      cmp = (va || 0) - (vb || 0);
+    }
+    return teacherSortDir === "asc" ? cmp : -cmp;
+  });
+
+  teacherTable.classList.toggle("hidden", roster.length === 0);
+  teacherTableEmpty.classList.toggle("hidden", roster.length > 0);
+
+  teacherTableBody.innerHTML = "";
+  roster.forEach((row) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${row.studentName}</td>
+      <td>${row.playCount}</td>
+      <td>${row.bestScore}</td>
+      <td><span class="teacher-grade teacher-grade-${row.grade.toLowerCase()}">${row.grade}</span></td>
+      <td>${row.avgAccuracy}%</td>
+      <td>${row.lastPlayed ? formatDate(row.lastPlayed) : "-"}</td>
+    `;
+    teacherTableBody.appendChild(tr);
+  });
+
+  teacherSortHeaders.forEach((th) => {
+    th.classList.toggle("sorted-asc", th.dataset.sort === teacherSortKey && teacherSortDir === "asc");
+    th.classList.toggle("sorted-desc", th.dataset.sort === teacherSortKey && teacherSortDir === "desc");
+  });
+}
+
+teacherSortHeaders.forEach((th) => {
+  th.addEventListener("click", () => {
+    const key = th.dataset.sort;
+    if (teacherSortKey === key) {
+      teacherSortDir = teacherSortDir === "asc" ? "desc" : "asc";
+    } else {
+      teacherSortKey = key;
+      teacherSortDir = "desc";
+    }
+    renderTeacherDashboard();
+  });
+});
+
+teacherCategoryFilter.addEventListener("change", () => {
+  teacherCategoryFilterValue = teacherCategoryFilter.value;
+  renderTeacherDashboard();
+});
+
+importRecordsBtn.addEventListener("click", () => importRecordsInput.click());
+
+clearImportedBtn.addEventListener("click", () => {
+  if (!confirm("가져온 학생 기록을 모두 초기화할까요? 이 작업은 되돌릴 수 없습니다.")) return;
+  localDataManager.clearImportedRecords();
+  renderTeacherDashboard();
+});
+
+openTeacherBtn.addEventListener("click", () => {
+  renderTeacherDashboard();
+  showScreen("teacher");
+});
+
+teacherBackBtn.addEventListener("click", () => showScreen("start"));
 
 // 이벤트 바인딩
 startBtn.addEventListener("click", initGame);

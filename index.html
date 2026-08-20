@@ -21,6 +21,11 @@
       <h1>퀴즈 챌린지</h1>
       <p class="subtitle">한국사 · 과학 · 지리 · 상식에 도전하세요!</p>
 
+      <div class="student-name-field">
+        <label for="student-name-input">이름 (선생님 모드용, 선택)</label>
+        <input type="text" id="student-name-input" class="student-name-input" placeholder="이름을 입력하세요" maxlength="20" autocomplete="off" />
+      </div>
+
       <div class="mode-select">
         <h3>게임 모드 선택</h3>
         <div class="mode-list" id="mode-list">
@@ -55,6 +60,8 @@
       <div class="nav-links">
         <button id="open-leaderboard-btn" type="button" class="btn-secondary">🏆 리더보드</button>
         <button id="open-stats-btn" type="button" class="btn-secondary">📊 내 통계</button>
+        <button id="export-record-btn" type="button" class="btn-secondary">📤 내 기록 내보내기</button>
+        <button id="open-teacher-btn" type="button" class="btn-secondary">🧑‍🏫 선생님 모드</button>
       </div>
     </section>
 
@@ -181,6 +188,45 @@
       <p class="empty-message hidden" id="score-trend-empty">아직 데이터가 없습니다.</p>
 
       <button type="button" class="btn-primary" id="stats-back-btn">시작 화면으로</button>
+    </section>
+
+    <!-- 선생님 모드 화면 -->
+    <section id="teacher-screen" class="screen">
+      <h1>🧑‍🏫 선생님 모드</h1>
+
+      <div class="teacher-toolbar">
+        <button type="button" class="btn-secondary" id="import-records-btn">📥 학생 기록 가져오기</button>
+        <button type="button" class="btn-secondary" id="clear-imported-btn">🗑 가져온 기록 초기화</button>
+        <input type="file" id="import-records-input" accept="application/json" multiple class="hidden" />
+      </div>
+
+      <div class="teacher-filters">
+        <label for="teacher-category-filter">카테고리 필터</label>
+        <select id="teacher-category-filter">
+          <option value="all">전체</option>
+          <option value="한국사">한국사</option>
+          <option value="과학">과학</option>
+          <option value="지리">지리</option>
+          <option value="상식">상식</option>
+        </select>
+      </div>
+
+      <table class="teacher-table" id="teacher-table">
+        <thead>
+          <tr>
+            <th data-sort="studentName">이름</th>
+            <th data-sort="playCount">플레이 횟수</th>
+            <th data-sort="bestScore">최고 점수</th>
+            <th data-sort="grade">등급</th>
+            <th data-sort="avgAccuracy">평균 정답률</th>
+            <th data-sort="lastPlayed">마지막 플레이</th>
+          </tr>
+        </thead>
+        <tbody id="teacher-table-body"></tbody>
+      </table>
+      <p class="empty-message hidden" id="teacher-table-empty">아직 가져온 학생 기록이 없습니다. "학생 기록 가져오기"로 JSON 파일을 불러오세요.</p>
+
+      <button type="button" class="btn-primary" id="teacher-back-btn">시작 화면으로</button>
     </section>
 
   </div>
